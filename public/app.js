@@ -1,8 +1,9 @@
 // ============================================================================
 // LedgerSync - Live Web Dashboard Logic
+// Multi-Company Real-time Tally Synchronization
 // ============================================================================
 
-let currentCompany = 'Sun Moon Suites';
+let currentCompany = '';
 let companiesList = [];
 
 // DOM References
@@ -39,14 +40,14 @@ const modalFeedback = document.getElementById('modal-feedback');
 async function init() {
   setupNavigation();
   await loadCompanies();
-  await loadDashboardData();
-  await loadParties();
-  await loadInventory();
+  await refreshCurrentCompanyData();
 
-  // Auto-refresh every 15s
+  // Auto-refresh every 10 seconds
   setInterval(() => {
-    loadDashboardData(false);
-  }, 15000);
+    if (currentCompany) {
+      loadDashboardData(false);
+    }
+  }, 10000);
 }
 
 function setupNavigation() {
@@ -81,13 +82,15 @@ async function loadCompanies() {
     companiesList = data.companies || [];
 
     if (companiesList.length > 0) {
-      currentCompany = companiesList[0].name;
+      if (!currentCompany) {
+        currentCompany = companiesList[0].name;
+      }
       selectedCompanyName.innerText = currentCompany;
 
       companyDropdownMenu.innerHTML = companiesList
         .map(
           (c) => `
-        <div class="company-option" onclick="selectCompany('${escapeHtml(c.name)}')">
+        <div class="company-option ${c.name === currentCompany ? 'selected' : ''}" onclick="selectCompany('${escapeHtml(c.name)}')">
           <span>🏢 ${escapeHtml(c.name)}</span>
           <span class="badge-live">LIVE</span>
         </div>`
@@ -99,35 +102,46 @@ async function loadCompanies() {
   }
 }
 
-companyDropdownToggle.addEventListener('click', () => {
+companyDropdownToggle?.addEventListener('click', (e) => {
+  e.stopPropagation();
   companyDropdownMenu.classList.toggle('show');
 });
 
 document.addEventListener('click', (e) => {
-  if (!companyDropdownToggle.contains(e.target) && !companyDropdownMenu.contains(e.target)) {
-    companyDropdownMenu.classList.remove('show');
+  if (!companyDropdownToggle?.contains(e.target) && !companyDropdownMenu?.contains(e.target)) {
+    companyDropdownMenu?.classList.remove('show');
   }
 });
 
-window.selectCompany = (compName) => {
+window.selectCompany = async (compName) => {
+  console.log(`Switching active company to: "${compName}"`);
   currentCompany = compName;
   selectedCompanyName.innerText = compName;
-  companyDropdownMenu.classList.remove('show');
-  loadDashboardData();
-  loadParties();
-  loadInventory();
+  companyDropdownMenu?.classList.remove('show');
+  await loadCompanies();
+  await refreshCurrentCompanyData();
 };
+
+async function refreshCurrentCompanyData() {
+  if (!currentCompany) return;
+  await Promise.all([
+    loadDashboardData(true),
+    loadParties(),
+    loadInventory(),
+  ]);
+}
 
 // ============================================================================
 // LOAD DASHBOARD METRICS & RECENT TRANSACTIONS
 // ============================================================================
-async function loadDashboardData(showLoading = true) {
+async function loadDashboardData(showLoading = false) {
+  if (!currentCompany) return;
   try {
     const res = await fetch(`/api/v1/dashboard/metrics?company=${encodeURIComponent(currentCompany)}`);
     const data = await res.json();
     if (!data.success) return;
 
-    const m = data.metrics;
+    const m = data.metrics || {};
     kpiSales.innerText = formatCurrency(m.totalSales);
     kpiPurchases.innerText = formatCurrency(m.totalPurchases);
     kpiReceivables.innerText = formatCurrency(m.receivables);
@@ -135,7 +149,7 @@ async function loadDashboardData(showLoading = true) {
 
     let totalBank = 0;
     if (data.bankAccounts && data.bankAccounts.length > 0) {
-      totalBank = data.bankAccounts.reduce((sum, b) => sum + (b.balance || 0), 0);
+      totalBank = data.bankAccounts.reduce((sum, b) => sum + (Number(b.balance) || 0), 0);
       listBankAccounts.innerHTML = data.bankAccounts
         .map(
           (b) => `
@@ -148,6 +162,8 @@ async function loadDashboardData(showLoading = true) {
         </div>`
         )
         .join('');
+    } else {
+      listBankAccounts.innerHTML = `<div style="padding: 12px; color: #64748b; font-size: 12px;">No bank or cash accounts</div>`;
     }
     kpiCashBank.innerText = formatCurrency(totalBank);
 
@@ -165,12 +181,13 @@ async function loadDashboardData(showLoading = true) {
         )
         .join('');
       tableRecentTransactions.innerHTML = rows;
+
       tableAllVouchers.innerHTML = data.recentTransactions
         .map(
           (tx) => `
         <tr>
           <td>${tx.date || ''}</td>
-          <td><span style="color: var(--accent-cyan);">${tx.voucherType}</span></td>
+          <td><span style="color: var(--accent-cyan); font-weight:600;">${tx.voucherType}</span></td>
           <td>#${escapeHtml(tx.voucherNumber || '')}</td>
           <td style="font-weight: 600;">${escapeHtml(tx.partyName || 'Cash')}</td>
           <td style="font-weight: 700;">${formatCurrency(tx.amount)}</td>
@@ -179,7 +196,8 @@ async function loadDashboardData(showLoading = true) {
         )
         .join('');
     } else {
-      tableRecentTransactions.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#64748b;">No vouchers recorded yet</td></tr>`;
+      tableRecentTransactions.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#64748b; padding: 20px;">No vouchers recorded in "${escapeHtml(currentCompany)}"</td></tr>`;
+      tableAllVouchers.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#64748b; padding: 20px;">No vouchers in "${escapeHtml(currentCompany)}"</td></tr>`;
     }
   } catch (err) {
     console.error('Failed to load metrics:', err);
@@ -190,6 +208,7 @@ async function loadDashboardData(showLoading = true) {
 // LOAD PARTIES (SUNDRY DEBTORS & CREDITORS)
 // ============================================================================
 async function loadParties() {
+  if (!currentCompany) return;
   try {
     const res = await fetch(`/api/v1/parties?company=${encodeURIComponent(currentCompany)}`);
     const data = await res.json();
@@ -227,7 +246,7 @@ function renderPartiesTable(list) {
       )
       .join('');
   } else {
-    tablePartiesList.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#64748b;">No parties found</td></tr>`;
+    tablePartiesList.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#64748b; padding: 20px;">No parties in "${escapeHtml(currentCompany)}"</td></tr>`;
   }
 }
 
@@ -235,6 +254,7 @@ function renderPartiesTable(list) {
 // LOAD INVENTORY
 // ============================================================================
 async function loadInventory() {
+  if (!currentCompany) return;
   try {
     const res = await fetch(`/api/v1/items?company=${encodeURIComponent(currentCompany)}`);
     const data = await res.json();
@@ -254,7 +274,7 @@ async function loadInventory() {
         )
         .join('');
     } else {
-      tableInventoryList.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#64748b;">No stock items in this company</td></tr>`;
+      tableInventoryList.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#64748b; padding: 20px;">No stock items in "${escapeHtml(currentCompany)}"</td></tr>`;
     }
   } catch (err) {
     console.error('Failed to load inventory:', err);
@@ -282,7 +302,7 @@ formCreateVoucher?.addEventListener('submit', async (e) => {
   const submitBtn = document.getElementById('btn-submit-voucher');
   submitBtn.disabled = true;
   submitBtn.innerText = 'Syncing to Tally...';
-  modalFeedback.innerText = 'Sending voucher to Tally Prime XML engine...';
+  modalFeedback.innerText = `Sending voucher to "${currentCompany}" in Tally Prime...`;
   modalFeedback.style.color = '#38bdf8';
 
   try {
@@ -300,12 +320,12 @@ formCreateVoucher?.addEventListener('submit', async (e) => {
     const data = await res.json();
 
     if (data.success) {
-      modalFeedback.innerText = `✅ Voucher queued successfully! (No: ${data.voucherNumber}). Will auto-import into Tally!`;
+      modalFeedback.innerText = `✅ Voucher created for "${currentCompany}"! (No: ${data.voucherNumber}). Will auto-import into Tally!`;
       modalFeedback.style.color = '#10b981';
       setTimeout(() => {
         modalCreateVoucher.classList.remove('show');
         formCreateVoucher.reset();
-        loadDashboardData();
+        refreshCurrentCompanyData();
       }, 1800);
     } else {
       modalFeedback.innerText = `❌ Error: ${data.message}`;
@@ -338,13 +358,11 @@ function escapeHtml(text) {
 }
 
 btnRefresh?.addEventListener('click', () => {
-  loadDashboardData();
-  loadParties();
-  loadInventory();
+  refreshCurrentCompanyData();
 });
 
 btnSyncTally?.addEventListener('click', () => {
-  loadDashboardData();
+  refreshCurrentCompanyData();
   alert('🔄 Triggered data refresh from Tally Prime!');
 });
 
