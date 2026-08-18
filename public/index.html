@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LedgerSync - Live Tally Web Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-layout">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo">L</div>
+        <div class="brand-name">LedgerSync</div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a href="#dashboard" class="nav-item active" data-tab="tab-dashboard">
+          <span class="nav-dot"></span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          Dashboard
+        </a>
+        <a href="#parties" class="nav-item" data-tab="tab-parties">
+          <span class="nav-dot"></span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          Parties
+        </a>
+        <a href="#reports" class="nav-item" data-tab="tab-reports">
+          <span class="nav-dot"></span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+          Reports
+        </a>
+        <a href="#inventory" class="nav-item" data-tab="tab-inventory">
+          <span class="nav-dot"></span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+          Inventory
+        </a>
+        <a href="#vouchers" class="nav-item" data-tab="tab-vouchers">
+          <span class="nav-dot"></span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          Vouchers
+        </a>
+      </nav>
+
+      <div class="sidebar-user-card">
+        <div class="user-avatar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        </div>
+        <div class="user-info">
+          <div class="user-name">Admin User</div>
+          <div class="user-role">Head Accountant</div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="footer-btn" id="btn-sync-tally">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>
+          Sync from Tally
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+      <!-- TOP NAV -->
+      <header class="top-nav">
+        <div class="company-selector-wrapper">
+          <div class="company-select-btn" id="company-dropdown-toggle">
+            <span class="status-indicator"></span>
+            <span id="selected-company-name">Loading...</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </div>
+          <div class="company-dropdown" id="company-dropdown-menu">
+            <!-- Dynamically populated from /api/v1/companies -->
+          </div>
+        </div>
+
+        <div class="top-period-tag">
+          PERIOD: <span>This Year (2025-26)</span>
+        </div>
+
+        <div class="top-actions">
+          <button class="action-icon-btn" id="btn-refresh" title="Refresh Data">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+          </button>
+          <button class="action-icon-btn" title="Filter Dates">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          </button>
+          <button class="action-icon-btn" title="Notifications">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+          </button>
+          <button class="btn-create-voucher" id="btn-open-create-voucher">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            + Create Voucher
+          </button>
+        </div>
+      </header>
+
+      <!-- CONTENT PANES -->
+      <div class="content-body">
+        <!-- TAB: DASHBOARD -->
+        <section id="tab-dashboard" class="tab-pane active">
+          <!-- 5 METRIC CARDS -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">TOTAL SALES</div>
+              <div class="kpi-value" id="kpi-sales">₹0</div>
+              <div class="kpi-sub positive">Synced from Tally</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">TOTAL PURCHASES</div>
+              <div class="kpi-value" id="kpi-purchases">₹0</div>
+              <div class="kpi-sub">Total Inward</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">RECEIVABLES (DR)</div>
+              <div class="kpi-value info" id="kpi-receivables">₹0</div>
+              <div class="kpi-sub">Sundry Debtors</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">PAYABLES (CR)</div>
+              <div class="kpi-value warning" id="kpi-payables">₹0</div>
+              <div class="kpi-sub">Sundry Creditors</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">CASH & BANK</div>
+              <div class="kpi-value success" id="kpi-cash-bank">₹0</div>
+              <div class="kpi-sub">Live Balance</div>
+            </div>
+          </div>
+
+          <!-- BENTO GRID -->
+          <div class="bento-grid">
+            <!-- LEFT COLUMN: CHART & RECENT TRANSACTIONS -->
+            <div class="bento-col-left">
+              <!-- SALES CHART CARD -->
+              <div class="bento-card chart-card">
+                <div class="card-header">
+                  <div class="card-title">Sales vs Purchase</div>
+                  <div class="chart-legend">
+                    <span class="legend-item"><span class="dot sales"></span> Sales</span>
+                    <span class="legend-item"><span class="dot purchase"></span> Purchases</span>
+                  </div>
+                </div>
+                <div class="chart-container">
+                  <div class="bar-group">
+                    <div class="bar sales" style="height: 45%;"></div>
+                    <div class="bar purchase" style="height: 20%;"></div>
+                    <span class="bar-label">Apr</span>
+                  </div>
+                  <div class="bar-group">
+                    <div class="bar sales" style="height: 65%;"></div>
+                    <div class="bar purchase" style="height: 35%;"></div>
+                    <span class="bar-label">May</span>
+                  </div>
+                  <div class="bar-group">
+                    <div class="bar sales" style="height: 40%;"></div>
+                    <div class="bar purchase" style="height: 30%;"></div>
+                    <span class="bar-label">Jun</span>
+                  </div>
+                  <div class="bar-group">
+                    <div class="bar sales" style="height: 80%;"></div>
+                    <div class="bar purchase" style="height: 50%;"></div>
+                    <span class="bar-label">Jul</span>
+                  </div>
+                  <div class="bar-group">
+                    <div class="bar sales" style="height: 60%;"></div>
+                    <div class="bar purchase" style="height: 45%;"></div>
+                    <span class="bar-label">Aug</span>
+                  </div>
+                  <div class="bar-group">
+                    <div class="bar sales" style="height: 90%;"></div>
+                    <div class="bar purchase" style="height: 55%;"></div>
+                    <span class="bar-label">Sep</span>
+                  </div>
+                  <div class="bar-group">
+                    <div class="bar sales" style="height: 75%;"></div>
+                    <div class="bar purchase" style="height: 40%;"></div>
+                    <span class="bar-label">Oct</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- RECENT TRANSACTIONS TABLE -->
+              <div class="bento-card">
+                <div class="card-header">
+                  <div class="card-title">Recent Transactions</div>
+                  <a href="#vouchers" class="card-link" onclick="switchTab('tab-vouchers')">View All</a>
+                </div>
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>PARTY NAME</th>
+                      <th>VOUCHER</th>
+                      <th>AMOUNT</th>
+                      <th>STATUS</th>
+                    </tr>
+                  </thead>
+                  <tbody id="table-recent-transactions">
+                    <tr><td colspan="4" style="text-align: center; color: #64748b;">Loading Tally Vouchers...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- RIGHT COLUMN: CASH & BANK, INVENTORY ALERTS -->
+            <div class="bento-col-right">
+              <!-- CASH & BANK BALANCES -->
+              <div class="bento-card">
+                <div class="card-header">
+                  <div class="card-title">Cash & Bank Accounts</div>
+                </div>
+                <div class="bank-accounts-list" id="list-bank-accounts">
+                  <!-- Dynamically populated -->
+                </div>
+              </div>
+
+              <!-- INVENTORY ALERTS -->
+              <div class="bento-card">
+                <div class="card-header">
+                  <div class="card-title">Inventory Alerts</div>
+                  <span class="badge-alert">Live Stock</span>
+                </div>
+                <div class="inventory-alerts-list" id="list-inventory-alerts">
+                  <div class="alert-item">
+                    <div class="alert-icon">📦</div>
+                    <div class="alert-details">
+                      <div class="alert-name">Stock Status</div>
+                      <div class="alert-desc">All stock quantities synced from Tally Prime</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: PARTIES -->
+        <section id="tab-parties" class="tab-pane">
+          <div class="bento-card">
+            <div class="card-header">
+              <div class="card-title">All Parties (Sundry Debtors & Creditors)</div>
+              <input type="text" class="search-input" id="search-parties" placeholder="Search party name, GSTIN, or city...">
+            </div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>PARTY NAME</th>
+                  <th>GROUP</th>
+                  <th>GSTIN</th>
+                  <th>CLOSING BALANCE</th>
+                  <th>TYPE</th>
+                </tr>
+              </thead>
+              <tbody id="table-parties-list">
+                <tr><td colspan="5" style="text-align: center; color: #64748b;">Loading parties...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TAB: VOUCHERS -->
+        <section id="tab-vouchers" class="tab-pane">
+          <div class="bento-card">
+            <div class="card-header">
+              <div class="card-title">Day Book & Vouchers</div>
+            </div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>DATE</th>
+                  <th>TYPE</th>
+                  <th>VOUCHER NO</th>
+                  <th>PARTY NAME</th>
+                  <th>AMOUNT</th>
+                  <th>SYNC STATUS</th>
+                </tr>
+              </thead>
+              <tbody id="table-all-vouchers">
+                <tr><td colspan="6" style="text-align: center; color: #64748b;">Loading vouchers...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TAB: INVENTORY -->
+        <section id="tab-inventory" class="tab-pane">
+          <div class="bento-card">
+            <div class="card-header">
+              <div class="card-title">Stock Items & Pricing</div>
+            </div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ITEM NAME</th>
+                  <th>GROUP</th>
+                  <th>CLOSING QTY</th>
+                  <th>CLOSING RATE</th>
+                  <th>CLOSING VALUE</th>
+                </tr>
+              </thead>
+              <tbody id="table-inventory-list">
+                <tr><td colspan="5" style="text-align: center; color: #64748b;">Loading inventory...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TAB: REPORTS -->
+        <section id="tab-reports" class="tab-pane">
+          <div class="bento-card">
+            <div class="card-header">
+              <div class="card-title">Financial & Outstandings Summary</div>
+            </div>
+            <div style="padding: 20px; color: #94a3b8; font-size: 14px;">
+              <p>Reports are generated in real-time from Tally Prime data payload.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- CREATE VOUCHER MODAL (WEB TO TALLY REVERSE SYNC) -->
+  <div class="modal-overlay" id="modal-create-voucher">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">+ Create Voucher (Web ➔ Tally)</div>
+        <button class="modal-close" id="btn-close-modal">&times;</button>
+      </div>
+      <form id="form-create-voucher">
+        <div class="form-group">
+          <label>Voucher Type</label>
+          <select id="vch-type" class="form-input" required>
+            <option value="Sales">Sales Invoice</option>
+            <option value="Receipt">Receipt Voucher</option>
+            <option value="Payment">Payment Voucher</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Party / Customer Name</label>
+          <input type="text" id="vch-party" class="form-input" placeholder="e.g. Room Bookings A/c or Cash" required>
+        </div>
+
+        <div class="form-group">
+          <label>Total Amount (₹)</label>
+          <input type="number" id="vch-amount" class="form-input" placeholder="e.g. 5000" min="1" step="0.01" required>
+        </div>
+
+        <div class="form-group">
+          <label>Narration (Optional)</label>
+          <input type="text" id="vch-narration" class="form-input" placeholder="Created from LedgerSync Web App">
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-cancel" id="btn-cancel-modal">Cancel</button>
+          <button type="submit" class="btn-submit" id="btn-submit-voucher">Post to Tally Prime 🚀</button>
+        </div>
+      </form>
+      <div id="modal-feedback" style="margin-top: 15px; font-size: 13px; text-align: center;"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

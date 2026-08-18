@@ -1,0 +1,19 @@
+{
+  "name": "ledgersync-cloud-server",
+  "version": "1.0.0",
+  "description": "Livekeeping Clone - 2-Way Tally to Cloud Web Dashboard",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": ["tally", "tally-connector", "livekeeping", "accounting", "dashboard"],
+  "author": "Anuj Kumar",
+  "license": "MIT"
+}
