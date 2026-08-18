@@ -15,6 +15,24 @@ const syncedCompanies = new Map();
 const pendingActions = [];
 const actionHistory = [];
 
+function getCompanyData(name) {
+  if (syncedCompanies.size === 0) {
+    return { companyName: name || 'Sun Moon Suites' };
+  }
+
+  if (name) {
+    const q = name.trim().toLowerCase();
+    for (const [cName, cData] of syncedCompanies.entries()) {
+      if (cName.toLowerCase() === q) {
+        return { companyName: cName, data: cData };
+      }
+    }
+  }
+
+  const firstEntry = syncedCompanies.entries().next().value;
+  return { companyName: firstEntry ? firstEntry[0] : 'Sun Moon Suites', data: firstEntry ? firstEntry[1] : undefined };
+}
+
 // ============================================================================
 // 1. HEALTH & SYSTEM ENDPOINTS
 // ============================================================================
@@ -104,8 +122,7 @@ app.get('/api/v1/companies', (req, res) => {
 });
 
 app.get('/api/v1/dashboard/metrics', (req, res) => {
-  const companyName = req.query.company || Array.from(syncedCompanies.keys())[0] || 'Sun Moon Suites';
-  const syncData = syncedCompanies.get(companyName);
+  const { companyName, data: syncData } = getCompanyData(req.query.company);
 
   let totalSales = 0;
   let totalPurchases = 0;
@@ -117,20 +134,21 @@ app.get('/api/v1/dashboard/metrics', (req, res) => {
   if (syncData) {
     for (const v of syncData.vouchers || []) {
       const type = (v.voucherTypeName || '').toLowerCase();
+      const amt = Number(v.totalAmount) || 0;
       if (type.includes('sale') || type.includes('invoice')) {
-        totalSales += Number(v.totalAmount) || 0;
+        totalSales += amt;
       } else if (type.includes('purchase')) {
-        totalPurchases += Number(v.totalAmount) || 0;
+        totalPurchases += amt;
       }
 
-      if (recentTransactions.length < 15) {
+      if (recentTransactions.length < 20) {
         recentTransactions.push({
           id: v.guid,
           date: v.date,
           partyName: v.partyLedgerName,
           voucherType: v.voucherTypeName,
           voucherNumber: v.voucherNumber,
-          amount: v.totalAmount,
+          amount: amt,
           status: 'Synced',
         });
       }
@@ -138,14 +156,15 @@ app.get('/api/v1/dashboard/metrics', (req, res) => {
 
     for (const l of syncData.masters?.ledgers || []) {
       const parent = (l.parentGroup || '').toLowerCase();
+      const bal = Number(l.closingBalance) || 0;
       if (parent.includes('debtor')) {
-        receivables += Number(l.closingBalance) || 0;
+        receivables += bal;
       } else if (parent.includes('creditor')) {
-        payables += Number(l.closingBalance) || 0;
+        payables += bal;
       } else if (parent.includes('bank') || parent.includes('cash')) {
         bankAccounts.push({
           name: l.name,
-          balance: Number(l.closingBalance) || 0,
+          balance: bal,
           type: parent.includes('bank') ? 'Bank' : 'Cash',
         });
       }
@@ -153,10 +172,7 @@ app.get('/api/v1/dashboard/metrics', (req, res) => {
   }
 
   if (bankAccounts.length === 0) {
-    bankAccounts.push(
-      { name: 'Cash in Hand', balance: 1500, type: 'Cash' },
-      { name: 'Bank Account', balance: 0, type: 'Bank' }
-    );
+    bankAccounts.push({ name: 'Cash in Hand', balance: 0, type: 'Cash' });
   }
 
   res.json({
@@ -174,8 +190,7 @@ app.get('/api/v1/dashboard/metrics', (req, res) => {
 });
 
 app.get('/api/v1/parties', (req, res) => {
-  const companyName = req.query.company || Array.from(syncedCompanies.keys())[0] || 'Sun Moon Suites';
-  const syncData = syncedCompanies.get(companyName);
+  const { companyName, data: syncData } = getCompanyData(req.query.company);
   const ledgers = syncData?.masters?.ledgers || [];
 
   res.json({
@@ -196,8 +211,7 @@ app.get('/api/v1/parties', (req, res) => {
 });
 
 app.get('/api/v1/items', (req, res) => {
-  const companyName = req.query.company || Array.from(syncedCompanies.keys())[0] || 'Sun Moon Suites';
-  const syncData = syncedCompanies.get(companyName);
+  const { companyName, data: syncData } = getCompanyData(req.query.company);
   res.json({
     success: true,
     companyName,
@@ -207,10 +221,11 @@ app.get('/api/v1/items', (req, res) => {
 
 app.post('/api/v1/vouchers/create', (req, res) => {
   const { companyName, voucherType, partyLedgerName, amount, voucherNumber, narration } = req.body;
+  const targetComp = companyName || 'Sun Moon Suites';
 
   const action = {
     actionId: `act_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-    companyGuid: `comp_${(companyName || 'Sun Moon Suites').toLowerCase().replace(/\s+/g, '_')}`,
+    companyGuid: `comp_${targetComp.toLowerCase().replace(/\s+/g, '_')}`,
     voucherType: voucherType || 'Sales',
     payload: {
       voucherNumber: voucherNumber || `WEB-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -229,7 +244,7 @@ app.post('/api/v1/vouchers/create', (req, res) => {
   };
 
   pendingActions.push(action);
-  console.log(`[WebToTally] Queued voucher: ${voucherType} for "${partyLedgerName}" (₹${amount})`);
+  console.log(`[WebToTally] Queued voucher: ${voucherType} for "${partyLedgerName}" (₹${amount}) in "${targetComp}"`);
 
   res.json({
     success: true,
